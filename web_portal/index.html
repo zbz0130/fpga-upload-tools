@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPGA Web Portal</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+    :root {
+      --bg: #f8fafc;
+      --panel: rgba(255, 255, 255, 0.94);
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --electric-blue: #2563ff;
+      --electric-blue-soft: rgba(37, 99, 255, 0.14);
+      --electric-blue-glow: rgba(37, 99, 255, 0.22);
+      --success: #16a34a;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 255, 0.08), transparent 24rem),
+        radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.08), transparent 18rem),
+        linear-gradient(180deg, #fbfdff 0%, #f8fafc 100%);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .page {
+      width: min(1120px, 100%);
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.06);
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 4vw, 44px);
+      line-height: 1.04;
+      letter-spacing: -0.05em;
+      font-weight: 800;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--electric-blue);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--panel);
+      padding: 22px;
+      box-shadow:
+	   0 0 0 1px rgba(255, 255, 255, 0.55) inset,
+        0 16px 40px rgba(15, 23, 42, 0.04),
+        0 0 28px var(--electric-blue-glow);
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 14px;
+      min-height: 72px;
+    }
+
+    .meta {
+      margin-top: 18px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .meta-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16), 0 0 18px rgba(22, 163, 74, 0.2);
+      flex: 0 0 auto;
+    }
+
+    .dot.warn {
+      background: var(--warning);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.16), 0 0 18px rgba(245, 158, 11, 0.28);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .mobile-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
+    }
+
+    .mobile-box h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+    }
+
+    .mobile-box p {
+      margin: 0 0 10px;
+      min-height: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .url-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .url-item {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      overflow-wrap: anywhere;
+      line-height: 1.6;
+    }
+
+    button,
+    a.button {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button:hover,
+    a.button:hover {
+      transform: translateY(-1px);
+      border-color: var(--line-strong);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #3b82f6 0%, var(--electric-blue) 100%);
+      color: #fff;
+      border-color: rgba(37, 99, 255, 0.36);
+      box-shadow: 0 10px 22px rgba(37, 99, 255, 0.18);
+    }
+
+    .secondary {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      color: var(--ink);
+    }
+
+    .footer {
+      margin-top: 22px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+ code {
+      font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+      font-size: 0.95em;
+      color: var(--electric-blue);
+    }
+
+    @media (max-width: 860px) {
+      .hero,
+      .grid {
+        grid-template-columns: 1fr;
+        flex-direction: column;
+      }
+
+      .card p {
+        min-height: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>FPGA Web Portal</h1>
+        <p>统一入口页面。可以从这里直接进入摄像头实时上传页面，或者进入图片 / PDF 上传页面。两个入口都会在新标签页中打开，当前导航页继续保留。</p>
+      </div>
+      <div class="badge">Homepage</div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>摄像头流上传</h2>
+        <p>打开电脑摄像头预览页面，以较高帧率本地显示、较低帧率发给 FPGA，并支持截图冻结、串口回传和 OCR 结果查看。</p>
+        <div class="meta">
+          <div class="meta-line">
+            <span class="dot"></span>
+            <span>入口地址：<code>http://localhost:3000/</code></span>
+          </div>
+          <div class="meta-line">
+            <span class="dot warn"></span>
+            <span>依赖：摄像头页服务已启动</span>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="http://localhost:3000/" target="_blank" rel="noopener noreferrer">打开 3000 页面</a>
+          <a class="button secondary" href="http://localhost:3000/mobile_upload.html" target="_blank" rel="noopener noreferrer">打开手机上传页</a>
+        </div>
+        <div class="mobile-box">
+          <h3>同局域网下其他设备可访问的链接</h3>
+          <div id="mobileAddressList" class="url-list">
+            <div class="url-item">正在检测 IPv6 / IPv4 地址...</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>图片 / PDF 上传</h2>
+        <p>打开静态文件上传页面，支持图片和 PDF 预处理、页码选择、渲染尺寸控制，并通过 Web Serial 把 800x600 RGB565 数据送到 FPGA。</p>
+        <div class="meta">
+          <div class="meta-line">
+            <span class="dot"></span>
+            <span>入口地址：<code>http://localhost:8000/</code></span>
+          </div>
+          <div class="meta-line">
+            <span class="dot warn"></span>
+            <span>依赖：图片上传页服务已启动</span>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="http://localhost:8000/" target="_blank" rel="noopener noreferrer">打开 8000 页面</a>
+        </div>
+      </article>
+    </section>
+
+   
+  </main>
+  <script>
+    const mobileAddressListEl = document.getElementById("mobileAddressList");
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    async function loadPortalTargets() {
+      try {
+        const response = await fetch("/api/portal-targets", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+          throw new Error("portal target api unavailable");
+        }
+
+        const items = [];
+        if (result.mobile_ipv6_list?.length) {
+          for (const url of result.mobile_ipv6_list) {
+            items.push(`<div class="url-item"><strong>IPv6</strong><br><code>${escapeHtml(url)}</code></div>`);
+          }
+        }
+        if (result.mobile_ipv4) {
+          items.push(`<div class="url-item"><strong>IPv4</strong><br><code>${escapeHtml(result.mobile_ipv4)}</code></div>`);
+        }
+        if (!items.length) {
+          items.push('<div class="url-item">没有检测到可直接展示的 IPv6 / IPv4 外部访问地址。</div>');
+        }
+        mobileAddressListEl.innerHTML = items.join("");
+      } catch (error) {
+        mobileAddressListEl.innerHTML = '<div class="url-item">地址检测失败，请检查入口页服务是否正常启动。</div>';
+      }
+    }
+
+    loadPortalTargets();
+  </script>
+</body>
+</html>

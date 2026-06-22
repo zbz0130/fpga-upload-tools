@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPGA Image Uploader</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+    :root {
+      --bg: #f8fafc;
+      --panel: rgba(255, 255, 255, 0.94);
+      --panel-solid: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #2563ff;
+      --accent-2: #dbeafe;
+      --accent-soft: rgba(37, 99, 255, 0.14);
+      --accent-glow: rgba(37, 99, 255, 0.22);
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #16a34a;
+      --terminal-bg: #0b1120;
+      --terminal-line: #1e293b;
+      --terminal-text: #dbeafe;
+      --ocr-bg: #111827;
+      --ocr-text: #d1fae5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 255, 0.08), transparent 24rem),
+        radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.08), transparent 18rem),
+        linear-gradient(180deg, #fbfdff 0%, #f8fafc 100%);
+    }
+
+    .page {
+      width: min(1120px, calc(100vw - 32px));
+      margin: 24px auto;
+      padding: 28px;
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.06);
+      backdrop-filter: blur(18px);
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 680px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: var(--panel);
+      padding: 20px;
+    }
+
+    .dropzone {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 360px;
+      border: 2px dashed rgba(37, 99, 255, 0.22);
+      border-radius: 20px;
+      background:
+        linear-gradient(135deg, rgba(239, 244, 255, 0.96), rgba(248, 250, 252, 0.92));
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+      overflow: hidden;
+    }
+
+    .dropzone.dragover {
+      transform: scale(0.99);
+      border-color: var(--accent);
+      background:
+        linear-gradient(135deg, rgba(219, 234, 254, 0.96), rgba(248, 250, 252, 0.9));
+    }
+
+    .dropzone canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: auto;
+      background: #000;
+    }
+
+    .dropzone.empty canvas {
+      display: none;
+    }
+
+    .dropzone.empty .drop-copy {
+      display: block;
+    }
+
+    .drop-copy {
+      display: none;
+      text-align: center;
+      padding: 32px;
+    }
+
+    .drop-copy h2 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      letter-spacing: -0.04em;
+    }
+
+    .drop-copy p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .drop-copy strong {
+      color: var(--accent);
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 160ms ease, opacity 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #3b82f6 0%, var(--accent) 100%);
+      color: #fff;
+      border-color: rgba(37, 99, 255, 0.36);
+      box-shadow: 0 10px 22px rgba(37, 99, 255, 0.18);
+    }
+
+    .secondary {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      color: var(--ink);
+    }
+
+    .accent {
+      background: linear-gradient(180deg, #eef4ff 0%, var(--accent-2) 100%);
+      color: var(--accent);
+      border-color: rgba(37, 99, 255, 0.18);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .pdf-tools {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(248, 251, 255, 0.95), rgba(255, 255, 255, 0.98));
+    }
+
+    .pdf-tools-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pdf-tools label {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    select {
+      min-width: 220px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    input[type="number"] {
+      width: 110px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .pdf-page-input {
+      width: 96px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .pdf-note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .stat {
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+    }
+
+    .stat .label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .stat .value {
+      font-size: 18px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .status-card h3,
+    .log-card h3 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #94a3b8;
+      flex: 0 0 auto;
+    }
+
+    .dot.ok {
+      background: var(--success);
+    }
+
+    .dot.warn {
+      background: var(--warning);
+    }
+
+    .dot.err {
+      background: var(--danger);
+    }
+
+    progress {
+      width: 100%;
+      height: 14px;
+      border: none;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e5edf8;
+    }
+
+    progress::-webkit-progress-bar {
+      background: #e5edf8;
+    }
+
+    progress::-webkit-progress-value {
+      background: linear-gradient(90deg, #60a5fa 0%, var(--accent) 100%);
+    }
+
+    progress::-moz-progress-bar {
+      background: linear-gradient(90deg, #60a5fa 0%, var(--accent) 100%);
+    }
+
+    .log {
+      margin-top: 14px;
+      padding: 14px;
+      height: 210px;
+      border-radius: 16px;
+      border: 1px solid var(--terminal-line);
+      background: linear-gradient(180deg, rgba(14, 23, 43, 0.96), rgba(9, 14, 29, 0.98));
+      color: var(--terminal-text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow-y: auto;
+      line-height: 1.55;
+      font-size: 14px;
+      font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+    }
+
+    .uart-output {
+      min-height: 150px;
+      height: auto;
+      background: var(--ocr-bg);
+      color: var(--ocr-text);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .hint {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>FPGA Image Uploader</h1>
+        <p>把图片或 PDF 拖进左侧区域，页面会自动等比例缩放到 <strong>800x600</strong>，并按我们定义的 <code>IMG0 + length + RGB565</code> 协议通过串口发送给 FPGA。</p>
+      </div>
+      <div class="badge">Web Serial / 800x600 RGB565</div>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <div id="dropzone" class="dropzone empty">
+          <canvas id="previewCanvas" width="800" height="600"></canvas>
+          <div class="drop-copy">
+            <h2>拖图片或PDF到这里</h2>
+            <p>支持拖拽或点击选择图片 / PDF。<strong>原图比例会保留</strong>，空白区域自动补黑边，PDF 默认上传第一页。</p>
+          </div>
+        </div>
+
+        <input id="fileInput" class="hidden-input" type="file" accept="image/*,application/pdf,.pdf" />
+
+        <div class="actions">
+          <button id="chooseBtn" class="secondary">选择图片</button>
+          <button id="connectBtn" class="primary">连接串口</button>
+          <button id="uploadBtn" class="accent" disabled>上传到 FPGA</button>
+        </div>
+
+        <div class="pdf-tools">
+          <div class="pdf-tools-row">
+            <label for="pdfRenderPreset">PDF 渲染尺寸</label>
+            <select id="pdfRenderPreset">
+              <option value="auto" selected>自动识别（A4 优先）</option>
+              <option value="a4-portrait">A4 竖版默认尺寸</option>
+              <option value="a4-landscape">A4 横版默认尺寸</option>
+              <option value="screen-800x600">800 x 600 画布</option>
+              <option value="original-page">按 PDF 原始页比例</option>
+            </select>
+            <label for="pdfPageNumber">PDF 页码</label>
+            <input id="pdfPageNumber" class="pdf-page-input" type="number" min="1" value="1" />
+            <button id="rerenderPdfBtn" class="secondary" type="button">重新渲染</button>
+          </div>
+          <div class="pdf-note">
+            自动模式会识别 PDF 第 1 页的页面比例。横向页面优先按 <code>800x600</code> 模板渲染；竖版且接近 A4 的页面优先按 A4 默认尺寸渲染，再压缩补边到 FPGA 的 <code>800x600</code>。
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="stat">
+            <span class="label">原图尺寸</span>
+            <span id="srcSize" class="value">未选择</span>
+          </div>
+          <div class="stat">
+            <span class="label">缩放后内容尺寸</span>
+            <span id="fitSize" class="value">800 x 600</span>
+          </div>
+          <div class="stat">
+            <span class="label">串口状态</span>
+            <span id="serialState" class="value">未连接</span>
+          </div>
+          <div class="stat">
+            <span class="label">发送大小</span>
+            <span id="payloadSize" class="value">960000 bytes</span>
+          </div>
+          <div class="stat">
+            <span class="label">PDF 渲染模式</span>
+            <span id="pdfMode" class="value">自动识别（A4 优先）</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel status-card">
+        <h3>上传状态</h3>
+        <div class="status-line">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">等待图片</span>
+        </div>
+        <progress id="progressBar" max="100" value="0"></progress>
+        <div class="hint">
+          推荐使用 Edge 或 Chrome打开本页面。
+        </div>
+
+        <div class="panel log-card" style="margin-top: 18px; padding: 16px;">
+          <h3>日志</h3>
+          <div id="log" class="log">页面已加载，等待操作。</div>
+        </div>
+        <div class="panel log-card" style="margin-top: 18px; padding: 16px;">
+          <h3>OCR 识别结果</h3>
+          <div id="serialOutput" class="log uart-output">上传图片后自动更新...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAGIC = [0x49, 0x4D, 0x47, 0x30]; // "IMG0"
+    const TARGET_W = 800;
+    const TARGET_H = 600;
+    const BAUD_RATE = 1_000_000;
+    const CHUNK_SIZE = 4096;
+    const PDF_A4_PORTRAIT = { width: 1240, height: 1754, label: "A4 竖版默认尺寸" };
+    const PDF_A4_LANDSCAPE = { width: 1754, height: 1240, label: "A4 横版默认尺寸" };
+    const PDF_SCREEN = { width: 1600, height: 1200, label: "800x600 画布" };
+    const A4_PORTRAIT_ASPECT = 1 / Math.sqrt(2);
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const chooseBtn = document.getElementById("chooseBtn");
+    const connectBtn = document.getElementById("connectBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const canvas = document.getElementById("previewCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const srcSizeEl = document.getElementById("srcSize");
+    const fitSizeEl = document.getElementById("fitSize");
+    const serialStateEl = document.getElementById("serialState");
+    const payloadSizeEl = document.getElementById("payloadSize");
+    const pdfRenderPresetEl = document.getElementById("pdfRenderPreset");
+    const pdfPageNumberEl = document.getElementById("pdfPageNumber");
+    const rerenderPdfBtn = document.getElementById("rerenderPdfBtn");
+    const pdfModeEl = document.getElementById("pdfMode");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const progressBar = document.getElementById("progressBar");
+    const logEl = document.getElementById("log");
+    const serialOutputEl = document.getElementById("serialOutput");
+
+    let port = null;
+    let serialReader = null;
+    let serialReadLoopActive = false;
+    let loadedImage = null;
+    let loadedFileKind = "none";
+    let currentPdfFile = null;
+    let currentPdfPageCount = 1;
+    let currentPdfPageNumber = 1;
+    let fittedSize = { width: TARGET_W, height: TARGET_H };
+    let pdfjsReady = null;
+    let waitingForOcrResult = false;
+    let ocrResponseBuffer = "";
+
+    function log(message) {
+      const stamp = new Date().toLocaleTimeString();
+      logEl.textContent = `[${stamp}] ${message}\n` + logEl.textContent;
+    }
+
+    async function getPdfjsLib() {
+      if (pdfjsReady) return pdfjsReady;
+
+      pdfjsReady = import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs")
+        .then((module) => {
+          module.GlobalWorkerOptions.workerSrc =
+            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
+          return module;
+        });
+
+      return pdfjsReady;
+    }
+
+    function getSelectedPdfPresetLabel() {
+      return pdfRenderPresetEl.options[pdfRenderPresetEl.selectedIndex]?.textContent || "自动识别（A4 优先）";
+    }
+
+    function clampPdfPageNumber(pageNumber, pageCount = currentPdfPageCount || 1) {
+      const parsed = Number.parseInt(pageNumber, 10);
+      if (!Number.isFinite(parsed)) return 1;
+      return Math.min(Math.max(parsed, 1), Math.max(pageCount, 1));
+    }
+
+    function syncPdfPageInput(pageNumber = currentPdfPageNumber, pageCount = currentPdfPageCount) {
+      const safePage = clampPdfPageNumber(pageNumber, pageCount);
+      pdfPageNumberEl.min = "1";
+      pdfPageNumberEl.max = String(Math.max(pageCount || 1, 1));
+      pdfPageNumberEl.value = String(safePage);
+      currentPdfPageNumber = safePage;
+    }
+
+    function classifyPdfPage(baseWidth, baseHeight) {
+      const aspect = baseWidth / baseHeight;
+      return {
+        aspect,
+        isLandscape: aspect >= 1,
+        isNearA4Portrait: aspect < 1 && Math.abs(aspect - A4_PORTRAIT_ASPECT) <= 0.08
+      };
+    }
+
+    function resolvePdfRenderPreset(baseWidth, baseHeight) {
+      const selected = pdfRenderPresetEl.value;
+      const pageInfo = classifyPdfPage(baseWidth, baseHeight);
+
+      if (selected === "a4-portrait") {
+        return { key: selected, box: PDF_A4_PORTRAIT, reason: "manual-a4-portrait" };
+      }
+      if (selected === "a4-landscape") {
+        return { key: selected, box: PDF_A4_LANDSCAPE, reason: "manual-a4-landscape" };
+      }
+      if (selected === "screen-800x600") {
+        return { key: selected, box: PDF_SCREEN, reason: "manual-screen" };
+      }
+      if (selected === "original-page") {
+        const maxSide = 1800;
+        const scale = Math.min(maxSide / Math.max(baseWidth, baseHeight), 3);
+        return {
+          key: selected,
+          box: {
+            width: Math.max(1, Math.round(baseWidth * scale)),
+            height: Math.max(1, Math.round(baseHeight * scale)),
+            label: "按 PDF 原始页比例"
+          },
+          reason: "manual-original"
+        };
+      }
+
+      if (pageInfo.isLandscape) {
+        return { key: "screen-800x600", box: PDF_SCREEN, reason: "auto-landscape" };
+      }
+      if (pageInfo.isNearA4Portrait) {
+        return { key: "a4-portrait", box: PDF_A4_PORTRAIT, reason: "auto-a4-portrait" };
+      }
+
+      const maxSide = 1800;
+      const scale = Math.min(maxSide / Math.max(baseWidth, baseHeight), 3);
+      return {
+        key: "original-page",
+        box: {
+          width: Math.max(1, Math.round(baseWidth * scale)),
+          height: Math.max(1, Math.round(baseHeight * scale)),
+          label: "按 PDF 原始页比例"
+        },
+        reason: "auto-original"
+      };
+    }
+
+    function normalizeSerialText(text) {
+      return text
+        .replace(/\0/g, "")
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n");
+    }
+
+    function extractOcrText(responseText) {
+      const normalized = normalizeSerialText(responseText);
+      const doneIndex = normalized.lastIndexOf("OCR DONE");
+      if (doneIndex < 0) return null;
+
+      const beforeDone = normalized.slice(0, doneIndex);
+      const textIndex = beforeDone.lastIndexOf("TEXT:");
+      if (textIndex < 0) return "";
+
+      const afterTextMarker = beforeDone.slice(textIndex + "TEXT:".length).replace(/^\n/, "");
+      const textLine = afterTextMarker.split("\n")[0] || "";
+      return textLine.replace(/[^\x20-\x7E]/g, "").trim();
+    }
+
+    function resetOcrResultDisplay() {
+      waitingForOcrResult = true;
+      ocrResponseBuffer = "";
+      serialOutputEl.textContent = "正在等待本次 OCR 识别结果...";
+    }
+
+    function handleSerialText(text) {
+      if (!text || !waitingForOcrResult) return;
+
+      ocrResponseBuffer += text;
+      const ocrText = extractOcrText(ocrResponseBuffer);
+      if (ocrText === null) return;
+
+      waitingForOcrResult = false;
+      ocrResponseBuffer = "";
+      serialOutputEl.textContent = ocrText || "（本次未识别到字符）";
+      setStatus("OCR 识别结果已更新", "ok");
+      log(`OCR result: ${ocrText || "(empty)"}`);
+    }
+
+    async function startSerialReadLoop() {
+      if (!port || !port.readable || serialReadLoopActive) return;
+
+      serialReadLoopActive = true;
+      const decoder = new TextDecoder();
+
+      try {
+        serialReader = port.readable.getReader();
+
+        while (serialReadLoopActive) {
+          const { value, done } = await serialReader.read();
+          if (done) break;
+          handleSerialText(decoder.decode(value, { stream: true }));
+        }
+      } catch (error) {
+        if (serialReadLoopActive) {
+          log(`Serial read failed: ${error.message}`);
+          if (waitingForOcrResult) {
+            serialOutputEl.textContent = `OCR 回传读取失败：${error.message}`;
+          }
+        }
+      } finally {
+        if (serialReader) {
+          serialReader.releaseLock();
+          serialReader = null;
+        }
+        serialReadLoopActive = false;
+      }
+    }
+
+    function setStatus(text, tone = "idle") {
+      statusText.textContent = text;
+      statusDot.className = "dot";
+      if (tone === "ok") statusDot.classList.add("ok");
+      if (tone === "warn") statusDot.classList.add("warn");
+      if (tone === "err") statusDot.classList.add("err");
+    }
+
+    function updateUploadButton() {
+      uploadBtn.disabled = !(loadedImage && port);
+    }
+
+    function clearSerialState(reason) {
+      serialReadLoopActive = false;
+      if (serialReader) {
+        serialReader.cancel().catch(() => {});
+      }
+      port = null;
+      serialStateEl.textContent = "未连接";
+      updateUploadButton();
+      if (reason) {
+        setStatus(reason, "warn");
+        log(reason);
+      }
+    }
+
+    function drawImageToCanvas(img) {
+      const scale = Math.min(TARGET_W / img.width, TARGET_H / img.height);
+      const fitW = Math.max(1, Math.round(img.width * scale));
+      const fitH = Math.max(1, Math.round(img.height * scale));
+      const offX = Math.floor((TARGET_W - fitW) / 2);
+      const offY = Math.floor((TARGET_H - fitH) / 2);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, TARGET_W, TARGET_H);
+      ctx.drawImage(img, offX, offY, fitW, fitH);
+
+      fittedSize = { width: fitW, height: fitH };
+      srcSizeEl.textContent = `${img.width} x ${img.height}`;
+      fitSizeEl.textContent = `${fitW} x ${fitH}`;
+      payloadSizeEl.textContent = `${TARGET_W * TARGET_H * 2} bytes`;
+      dropzone.classList.remove("empty");
+      setStatus("图片已就绪", "ok");
+      log(`Loaded image ${img.width}x${img.height}, fitted to ${fitW}x${fitH}.`);
+    }
+
+    async function renderPdfPage(file, pageNumber = 1) {
+      const pdfjsLib = await getPdfjsLib();
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const safePageNumber = clampPdfPageNumber(pageNumber, pdf.numPages);
+      const page = await pdf.getPage(safePageNumber);
+
+      const baseViewport = page.getViewport({ scale: 1 });
+      const preset = resolvePdfRenderPreset(baseViewport.width, baseViewport.height);
+      const pageScale = Math.min(
+        preset.box.width / baseViewport.width,
+        preset.box.height / baseViewport.height
+      );
+      const viewport = page.getViewport({ scale: pageScale });
+
+      const pageCanvas = document.createElement("canvas");
+      pageCanvas.width = Math.max(1, Math.round(viewport.width));
+      pageCanvas.height = Math.max(1, Math.round(viewport.height));
+      const pageCtx = pageCanvas.getContext("2d", { alpha: false });
+      pageCtx.fillStyle = "#ffffff";
+      pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+
+      await page.render({
+        canvasContext: pageCtx,
+        viewport
+      }).promise;
+
+      const scratch = document.createElement("canvas");
+      scratch.width = Math.max(1, Math.round(preset.box.width));
+      scratch.height = Math.max(1, Math.round(preset.box.height));
+      const scratchCtx = scratch.getContext("2d", { alpha: false });
+      scratchCtx.fillStyle = "#ffffff";
+      scratchCtx.fillRect(0, 0, scratch.width, scratch.height);
+
+      const offX = Math.floor((scratch.width - pageCanvas.width) / 2);
+      const offY = Math.floor((scratch.height - pageCanvas.height) / 2);
+      scratchCtx.drawImage(pageCanvas, offX, offY);
+
+      return {
+        bitmap: scratch,
+        width: Math.round(baseViewport.width),
+        height: Math.round(baseViewport.height),
+        pageCount: pdf.numPages,
+        pageNumber: safePageNumber,
+        renderWidth: scratch.width,
+        renderHeight: scratch.height,
+        presetLabel: preset.box.label,
+        presetReason: preset.reason
+      };
+    }
+
+    async function renderCurrentPdf(file = currentPdfFile, requestedPage = Number.parseInt(pdfPageNumberEl.value, 10) || 1) {
+      if (!file) {
+        setStatus("请先选择 PDF 文件", "warn");
+        log("Re-render skipped because no PDF is loaded.");
+        return;
+      }
+
+      loadedFileKind = "pdf";
+      currentPdfFile = file;
+      setStatus("正在解析 PDF", "warn");
+      const rendered = await renderPdfPage(file, requestedPage);
+      loadedImage = rendered.bitmap;
+      currentPdfPageCount = rendered.pageCount;
+      currentPdfPageNumber = rendered.pageNumber;
+      syncPdfPageInput(rendered.pageNumber, rendered.pageCount);
+      drawImageToCanvas(rendered.bitmap);
+      srcSizeEl.textContent = `${rendered.width} x ${rendered.height} (PDF 第 ${rendered.pageNumber} 页 / 共 ${rendered.pageCount} 页)`;
+      pdfModeEl.textContent = `${rendered.presetLabel} (${rendered.renderWidth} x ${rendered.renderHeight})`;
+      log(`Loaded PDF ${file.name}, rendered page ${rendered.pageNumber}/${rendered.pageCount} with preset ${rendered.presetLabel} (${rendered.presetReason}).`);
+      updateUploadButton();
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      const isImage = file.type.startsWith("image/");
+      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+      if (!isImage && !isPdf) {
+        setStatus("请选择图片或 PDF 文件", "err");
+        log(`Rejected unsupported file: ${file.name}`);
+        return;
+      }
+
+      try {
+        if (isPdf) {
+          currentPdfFile = file;
+          currentPdfPageCount = 1;
+          syncPdfPageInput(clampPdfPageNumber(pdfPageNumberEl.value, 1), 1);
+          await renderCurrentPdf(file, pdfPageNumberEl.value);
+        } else {
+          loadedFileKind = "image";
+          currentPdfFile = null;
+          currentPdfPageCount = 1;
+          currentPdfPageNumber = 1;
+          syncPdfPageInput(1, 1);
+          const bitmap = await createImageBitmap(file);
+          loadedImage = bitmap;
+          drawImageToCanvas(bitmap);
+          pdfModeEl.textContent = "不适用（当前为图片）";
+        }
+        updateUploadButton();
+      } catch (error) {
+        setStatus("文件解析失败", "err");
+        log(`File decode failed: ${error.message}`);
+      } finally {
+        fileInput.value = "";
+      }
+    }
+
+    function buildPayload() {
+      const imageData = ctx.getImageData(0, 0, TARGET_W, TARGET_H).data;
+      const payload = new Uint8Array(TARGET_W * TARGET_H * 2);
+      let outIdx = 0;
+
+      for (let i = 0; i < imageData.length; i += 4) {
+        const r = imageData[i];
+        const g = imageData[i + 1];
+        const b = imageData[i + 2];
+        const value = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+        payload[outIdx++] = value & 0xFF;
+        payload[outIdx++] = (value >> 8) & 0xFF;
+      }
+
+      const header = new Uint8Array(8);
+      header.set(MAGIC, 0);
+      const length = payload.length;
+      header[4] = length & 0xFF;
+      header[5] = (length >> 8) & 0xFF;
+      header[6] = (length >> 16) & 0xFF;
+      header[7] = (length >> 24) & 0xFF;
+
+      const packet = new Uint8Array(header.length + payload.length);
+      packet.set(header, 0);
+      packet.set(payload, header.length);
+      return packet;
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) {
+        setStatus("浏览器不支持 Web Serial", "err");
+        log("Web Serial API unavailable in this browser.");
+        return;
+      }
+
+      if (port) {
+        setStatus("串口已连接", "ok");
+        log("Serial port is already open.");
+        return;
+      }
+
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({
+          baudRate: BAUD_RATE,
+          dataBits: 8,
+          stopBits: 1,
+          parity: "none",
+          flowControl: "none"
+        });
+        serialStateEl.textContent = `已连接 @ ${BAUD_RATE}`;
+        setStatus("串口已连接", "ok");
+        log(`Serial port opened at ${BAUD_RATE} baud.`);
+        serialOutputEl.textContent = "上传图片后自动更新...";
+        startSerialReadLoop();
+        updateUploadButton();
+      } catch (error) {
+        setStatus("串口连接失败", "err");
+        log(`Serial connect failed: ${error.message}`);
+      }
+    }
+
+    async function uploadImage() {
+      if (!loadedImage || !port) return;
+
+      const packet = buildPayload();
+      const writer = port.writable.getWriter();
+
+      try {
+        setStatus("正在上传", "warn");
+        progressBar.value = 0;
+        uploadBtn.disabled = true;
+        connectBtn.disabled = true;
+        chooseBtn.disabled = true;
+        resetOcrResultDisplay();
+        log(`Starting upload, total bytes: ${packet.length}.`);
+
+        let sent = 0;
+        while (sent < packet.length) {
+          const chunk = packet.slice(sent, sent + CHUNK_SIZE);
+          await writer.write(chunk);
+          sent += chunk.length;
+          progressBar.value = (sent / packet.length) * 100;
+        }
+
+        setStatus("上传完成", "ok");
+        log("Upload finished.");
+      } catch (error) {
+        setStatus("上传失败", "err");
+        log(`Upload failed: ${error.message}`);
+      } finally {
+        writer.releaseLock();
+        uploadBtn.disabled = false;
+        connectBtn.disabled = false;
+        chooseBtn.disabled = false;
+        updateUploadButton();
+      }
+    }
+
+    chooseBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (event) => loadFile(event.target.files[0]));
+    connectBtn.addEventListener("click", connectSerial);
+    uploadBtn.addEventListener("click", uploadImage);
+    rerenderPdfBtn.addEventListener("click", async () => {
+      try {
+        await renderCurrentPdf();
+      } catch (error) {
+        setStatus("PDF 重新渲染失败", "err");
+        log(`PDF re-render failed: ${error.message}`);
+      }
+    });
+    pdfRenderPresetEl.addEventListener("change", () => {
+      if (loadedFileKind !== "pdf") {
+        pdfModeEl.textContent = getSelectedPdfPresetLabel();
+      }
+    });
+    pdfPageNumberEl.addEventListener("change", () => {
+      syncPdfPageInput(pdfPageNumberEl.value, currentPdfPageCount || 1);
+    });
+    pdfPageNumberEl.addEventListener("keydown", async (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      try {
+        await renderCurrentPdf();
+      } catch (error) {
+        setStatus("PDF 重新渲染失败", "err");
+        log(`PDF re-render failed: ${error.message}`);
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+      const file = event.dataTransfer.files[0];
+      loadFile(file);
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", () => {
+        clearSerialState("串口已断开");
+      });
+    }
+
+    window.addEventListener("paste", (event) => {
+      const items = event.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          loadFile(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    setStatus("等待图片", "idle");
+    pdfModeEl.textContent = getSelectedPdfPresetLabel();
+  </script>
+</body>
+</html>

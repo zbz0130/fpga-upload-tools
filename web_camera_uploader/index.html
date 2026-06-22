@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPGA Camera Stream Uploader</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+    :root {
+      --bg: #f8fafc;
+      --panel: rgba(255, 255, 255, 0.94);
+      --panel-solid: #ffffff;
+      --panel-muted: #f8fbff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --electric-blue: #2563ff;
+      --electric-blue-soft: rgba(37, 99, 255, 0.14);
+      --electric-blue-glow: rgba(37, 99, 255, 0.22);
+      --success: #16a34a;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --terminal-bg: #0b1120;
+      --terminal-line: #1e293b;
+      --terminal-text: #dbeafe;
+      --terminal-accent: #7dd3fc;
+      --terminal-ok: #86efac;
+      --terminal-warn: #fcd34d;
+      --terminal-err: #fca5a5;
+      --ocr-bg: #111827;
+      --ocr-text: #d1fae5;
+      --video-bg: #020617;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 255, 0.08), transparent 24rem),
+        radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.08), transparent 18rem),
+        linear-gradient(180deg, #fbfdff 0%, #f8fafc 100%);
+    }
+
+    .page {
+      width: min(1240px, calc(100vw - 32px));
+      margin: 28px auto;
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(18px);
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(30px, 4vw, 42px);
+      line-height: 1.04;
+      letter-spacing: -0.05em;
+      font-weight: 800;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 800px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--electric-blue);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+      gap: 20px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--panel);
+      padding: 20px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .stage {
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--video-bg);
+      aspect-ratio: 4 / 3;
+      position: relative;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.55) inset,
+        0 16px 40px rgba(15, 23, 42, 0.06),
+        0 0 28px var(--electric-blue-glow);
+    }
+
+    video,
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: var(--video-bg);
+    }
+
+    .stage-title {
+      position: absolute;
+      left: 14px;
+      top: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(226, 232, 240, 0.68);
+      background: rgba(255, 255, 255, 0.9);
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      z-index: 1;
+      backdrop-filter: blur(10px);
+    }
+
+    .control-shell {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.96));
+      padding: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #475569;
+    }
+
+    .toolbar,
+    .control-grid {
+      gap: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 16px;
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 160ms ease, opacity 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: var(--line-strong);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #3b82f6 0%, var(--electric-blue) 100%);
+      color: #fff;
+      border-color: rgba(37, 99, 255, 0.36);
+      box-shadow: 0 10px 22px rgba(37, 99, 255, 0.18);
+    }
+
+    .secondary,
+    .success {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      color: #0f172a;
+    }
+
+    .accent {
+      background: linear-gradient(180deg, #eef4ff 0%, #dbeafe 100%);
+      color: var(--electric-blue);
+      border-color: rgba(37, 99, 255, 0.18);
+    }
+
+    .field {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line);
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    select,
+    input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    select:focus,
+    input[type="number"]:focus {
+      border-color: rgba(37, 99, 255, 0.4);
+      box-shadow: 0 0 0 4px var(--electric-blue-soft);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .stat {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line);
+    }
+
+    .stat .label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .stat .value {
+      font-size: 17px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    @keyframes breathe-green {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16), 0 0 18px rgba(22, 163, 74, 0.2); }
+      50% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.1), 0 0 24px rgba(22, 163, 74, 0.34); }
+    }
+
+    @keyframes breathe-red {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14), 0 0 18px rgba(239, 68, 68, 0.18); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.1), 0 0 24px rgba(239, 68, 68, 0.32); }
+    }
+
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-indicator::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #94a3b8;
+      box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.12);
+      flex: 0 0 auto;
+    }
+
+    .status-indicator.ok::before {
+      background: var(--success);
+      animation: breathe-green 2.2s ease-in-out infinite;
+    }
+
+    .status-indicator.err::before {
+      background: var(--danger);
+      animation: breathe-red 2.2s ease-in-out infinite;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #94a3b8;
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.12);
+    }
+
+    .dot.ok {
+      background: var(--success);
+      animation: breathe-green 2.2s ease-in-out infinite;
+    }
+
+    .dot.warn {
+      background: var(--warning);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.16), 0 0 18px rgba(245, 158, 11, 0.28);
+    }
+
+    .dot.err {
+      background: var(--danger);
+      animation: breathe-red 2.2s ease-in-out infinite;
+    }
+
+    .status-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .status-copy strong {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .status-copy span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .note {
+      margin-top: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(255, 255, 255, 0.98));
+    }
+
+    .log {
+      margin-top: 16px;
+      padding: 0;
+      height: 280px;
+      border-radius: 16px;
+      border: 1px solid var(--terminal-line);
+      background:
+        linear-gradient(180deg, rgba(14, 23, 43, 0.96), rgba(9, 14, 29, 0.98)),
+        var(--terminal-bg);
+      color: var(--terminal-text);
+      overflow-y: auto;
+      font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.72);
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(8px);
+    }
+
+    .log-dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .log-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: block;
+    }
+
+    .log-dots span:nth-child(1) { background: #fb7185; }
+    .log-dots span:nth-child(2) { background: #fbbf24; }
+    .log-dots span:nth-child(3) { background: #4ade80; }
+
+    .log-title {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .log-body {
+      padding: 14px;
+    }
+
+    .log-entry {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.06);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .log-entry:last-child {
+      border-bottom: none;
+    }
+
+    .log-stamp { color: #64748b; }
+    .log-message { color: var(--terminal-text); }
+    .log-entry.ok .log-message { color: var(--terminal-ok); }
+    .log-entry.warn .log-message { color: var(--terminal-warn); }
+    .log-entry.err .log-message { color: var(--terminal-err); }
+    .log-entry.info .log-message { color: var(--terminal-accent); }
+
+    .ocr-shell {
+      margin-top: 18px;
+    }
+
+    .ocr-output {
+      margin-top: 12px;
+      height: 220px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--ocr-bg);
+      color: var(--ocr-text);
+      font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+      padding: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow-y: auto;
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    @media (max-width: 960px) {
+      .layout,
+      .preview-grid,
+      .control-grid,
+      .stat-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>FPGA Camera Stream Uploader</h1>
+        <p>网页本地会以较高帧率显示电脑摄像头预览，串口侧只按较低帧率把当前帧压到 <strong>800x600 RGB565</strong> 并发送给 FPGA。点击“截图冻结”后，页面只显示截下来的静态图，并向 FPGA 发送这张静态图。</p>
+      </div>
+      <div class="badge">Webcam / Low-FPS UART / 800x600 RGB565</div>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="preview-grid">
+          <div class="stage">
+            <span class="stage-title">实时摄像头</span>
+            <video id="cameraVideo" autoplay playsinline muted></video>
+          </div>
+          <div class="stage">
+            <span class="stage-title">发送到 FPGA 的画面</span>
+            <canvas id="previewCanvas" width="800" height="600"></canvas>
+          </div>
+        </div>
+
+        <div class="control-shell">
+          <h2 class="section-title">Capture Controls</h2>
+          <div class="toolbar">
+            <button id="startCameraBtn" class="primary">启动摄像头</button>
+            <button id="connectBtn" class="secondary">连接串口</button>
+            <button id="startStreamBtn" class="success">开始低帧率传输</button>
+            <button id="snapshotBtn" class="accent">截图冻结</button>
+            <button id="uploadFrameBtn" class="secondary">发送当前截图</button>
+          </div>
+
+          <div class="control-grid">
+            <div class="field">
+              <label for="cameraSelect">摄像头设备</label>
+              <select id="cameraSelect"></select>
+            </div>
+            <div class="field">
+              <label for="frameIntervalMs">发送间隔（毫秒）</label>
+              <input id="frameIntervalMs" type="number" min="1000" step="500" value="8000" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="status-line">
+          <span id="statusDot" class="dot"></span>
+          <div class="status-copy">
+            <strong id="statusText">等待摄像头启动</strong>
+            <span>FPGA stream state and local capture session</span>
+          </div>
+        </div>
+
+        <div class="note">
+          推荐使用 Edge 或 Chrome访问本页面
+
+        <div class="stat-grid">
+          <div class="stat">
+            <span class="label">摄像头状态</span>
+            <span id="cameraState" class="value status-indicator err">未启动</span>
+          </div>
+          <div class="stat">
+            <span class="label">串口状态</span>
+            <span id="serialState" class="value status-indicator err">未连接</span>
+          </div>
+          <div class="stat">
+            <span class="label">预览模式</span>
+            <span id="previewMode" class="value">实时预览</span>
+          </div>
+          <div class="stat">
+            <span class="label">发送规格</span>
+            <span id="payloadSize" class="value">960000 bytes / frame</span>
+          </div>
+        </div>
+
+        <div class="log">
+          <div class="log-header">
+            <div class="log-dots">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <span class="log-title">Stream Terminal</span>
+          </div>
+          <div id="log" class="log-body">
+            <div class="log-entry info">
+              <span class="log-stamp">[boot]</span>
+              <span class="log-message">页面已加载，等待操作。</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ocr-shell">
+          <h2 class="section-title">OCR 串口回传</h2>
+          <div id="serialOutput" class="ocr-output">等待 FPGA 回传...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAGIC = [0x49, 0x4D, 0x47, 0x30];
+    const TARGET_W = 800;
+    const TARGET_H = 600;
+    const BAUD_RATE = 1_000_000;
+    const CHUNK_SIZE = 4096;
+
+    const cameraVideo = document.getElementById("cameraVideo");
+    const previewCanvas = document.getElementById("previewCanvas");
+    const previewCtx = previewCanvas.getContext("2d", { willReadFrequently: true });
+    const cameraSelect = document.getElementById("cameraSelect");
+    const frameIntervalMsEl = document.getElementById("frameIntervalMs");
+    const startCameraBtn = document.getElementById("startCameraBtn");
+    const connectBtn = document.getElementById("connectBtn");
+    const startStreamBtn = document.getElementById("startStreamBtn");
+    const snapshotBtn = document.getElementById("snapshotBtn");
+    const uploadFrameBtn = document.getElementById("uploadFrameBtn");
+    const cameraStateEl = document.getElementById("cameraState");
+    const serialStateEl = document.getElementById("serialState");
+    const previewModeEl = document.getElementById("previewMode");
+    const payloadSizeEl = document.getElementById("payloadSize");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const logEl = document.getElementById("log");
+    const serialOutputEl = document.getElementById("serialOutput");
+
+    let port = null;
+    let serialReader = null;
+    let serialReadLoopActive = false;
+    let cameraStream = null;
+    let livePreviewActive = false;
+    let streamToFpgaActive = false;
+    let previewFrozen = false;
+    let uploadInFlight = false;
+    let animationFrameId = null;
+    let uploadTimerId = null;
+    let ocrPollTimerId = null;
+    let lastOcrStamp = 0;
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function classifyLogTone(message) {
+      const msg = message.toLowerCase();
+      if (msg.includes("failed") || msg.includes("error") || msg.includes("断开")) return "err";
+      if (msg.includes("starting") || msg.includes("waiting") || msg.includes("正在") || msg.includes("stopped")) return "warn";
+      if (msg.includes("started") || msg.includes("opened") || msg.includes("finished") || msg.includes("connected") || msg.includes("已")) return "ok";
+      return "info";
+    }
+
+    function log(message) {
+      const stamp = new Date().toLocaleTimeString();
+      const tone = classifyLogTone(message);
+      const entry = `
+        <div class="log-entry ${tone}">
+          <span class="log-stamp">[${escapeHtml(stamp)}]</span>
+          <span class="log-message">${escapeHtml(message)}</span>
+        </div>
+      `;
+      logEl.insertAdjacentHTML("afterbegin", entry);
+    }
+
+    function setIndicator(el, connected) {
+      el.classList.remove("ok", "err");
+      el.classList.add(connected ? "ok" : "err");
+    }
+
+    function setStatus(text, tone = "idle") {
+      statusText.textContent = text;
+      statusDot.className = "dot";
+      if (tone === "ok") statusDot.classList.add("ok");
+      if (tone === "warn") statusDot.classList.add("warn");
+      if (tone === "err") statusDot.classList.add("err");
+    }
+
+    function appendSerialText(text) {
+      if (!text) return;
+      if (serialOutputEl.textContent === "等待 FPGA 回传...") {
+        serialOutputEl.textContent = "";
+      }
+      serialOutputEl.textContent += text;
+      serialOutputEl.scrollTop = serialOutputEl.scrollHeight;
+    }
+
+    async function pollServerOcr() {
+      try {
+        const response = await fetch("/api/ocr-latest", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || !result.ok) return;
+
+        const updatedAtMs = Number(result.updated_at || 0) * 1000;
+        if (!updatedAtMs || updatedAtMs <= lastOcrStamp) return;
+        lastOcrStamp = updatedAtMs;
+
+        const stamp = new Date(updatedAtMs).toLocaleTimeString();
+        const source = result.source || "server";
+        const text = result.text || "本次发送后未收到 OCR 回传。";
+        serialOutputEl.textContent = `[${stamp}] ${source}\n${text}`;
+        serialOutputEl.scrollTop = serialOutputEl.scrollHeight;
+        log(`OCR updated from server (${source}).`);
+      } catch (error) {
+        // Ignore polling errors to keep the dashboard quiet when the API is temporarily unavailable.
+      }
+    }
+
+    async function startSerialReadLoop() {
+      if (!port || !port.readable || serialReadLoopActive) return;
+
+      serialReadLoopActive = true;
+      const decoder = new TextDecoder();
+
+      try {
+        serialReader = port.readable.getReader();
+        appendSerialText("\n[Web] Serial RX started.\n");
+
+        while (serialReadLoopActive) {
+          const { value, done } = await serialReader.read();
+          if (done) break;
+          appendSerialText(decoder.decode(value, { stream: true }));
+        }
+      } catch (error) {
+        if (serialReadLoopActive) {
+          log(`Serial read failed: ${error.message}`);
+          appendSerialText(`\n[Web] Serial read failed: ${error.message}\n`);
+        }
+      } finally {
+        if (serialReader) {
+          serialReader.releaseLock();
+          serialReader = null;
+        }
+        serialReadLoopActive = false;
+      }
+    }
+
+    function stopUploadLoop() {
+      streamToFpgaActive = false;
+      startStreamBtn.textContent = "开始低帧率传输";
+      if (uploadTimerId) {
+        clearInterval(uploadTimerId);
+        uploadTimerId = null;
+      }
+    }
+
+    function drawFrameToPreview(source) {
+      const srcW = source.videoWidth || source.width || TARGET_W;
+      const srcH = source.videoHeight || source.height || TARGET_H;
+      if (!srcW || !srcH) return;
+
+      const scale = Math.min(TARGET_W / srcW, TARGET_H / srcH);
+      const fitW = Math.max(1, Math.round(srcW * scale));
+      const fitH = Math.max(1, Math.round(srcH * scale));
+      const offX = Math.floor((TARGET_W - fitW) / 2);
+      const offY = Math.floor((TARGET_H - fitH) / 2);
+
+      previewCtx.fillStyle = "#000000";
+      previewCtx.fillRect(0, 0, TARGET_W, TARGET_H);
+      previewCtx.drawImage(source, offX, offY, fitW, fitH);
+    }
+
+    function renderPreviewLoop() {
+      if (livePreviewActive && !previewFrozen && cameraVideo.readyState >= 2) {
+        drawFrameToPreview(cameraVideo);
+      }
+      animationFrameId = requestAnimationFrame(renderPreviewLoop);
+    }
+
+    async function listCameras() {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter((device) => device.kind === "videoinput");
+      cameraSelect.innerHTML = "";
+      cameras.forEach((camera, index) => {
+        const option = document.createElement("option");
+        option.value = camera.deviceId;
+        option.textContent = camera.label || `摄像头 ${index + 1}`;
+        cameraSelect.appendChild(option);
+      });
+      return cameras;
+    }
+
+    async function startCamera(deviceId = "") {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+      }
+
+      const constraints = {
+        audio: false,
+        video: deviceId
+          ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 } }
+      };
+
+      cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+      cameraVideo.srcObject = cameraStream;
+      await cameraVideo.play();
+      livePreviewActive = true;
+      previewFrozen = false;
+      previewModeEl.textContent = "实时预览";
+      cameraStateEl.textContent = `${cameraVideo.videoWidth} x ${cameraVideo.videoHeight}`;
+      setIndicator(cameraStateEl, true);
+      setStatus("摄像头已启动", "ok");
+      log(`Camera started at ${cameraVideo.videoWidth}x${cameraVideo.videoHeight}.`);
+      await listCameras();
+      const activeTrack = cameraStream.getVideoTracks()[0];
+      const activeSettings = activeTrack?.getSettings() || {};
+      if (activeSettings.deviceId) {
+        cameraSelect.value = activeSettings.deviceId;
+      }
+    }
+
+    function buildPayload() {
+      const imageData = previewCtx.getImageData(0, 0, TARGET_W, TARGET_H).data;
+      const payload = new Uint8Array(TARGET_W * TARGET_H * 2);
+      let outIdx = 0;
+
+      for (let i = 0; i < imageData.length; i += 4) {
+        const r = imageData[i];
+        const g = imageData[i + 1];
+        const b = imageData[i + 2];
+        const value = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+        payload[outIdx++] = value & 0xFF;
+        payload[outIdx++] = (value >> 8) & 0xFF;
+      }
+
+      const header = new Uint8Array(8);
+      header.set(MAGIC, 0);
+      const length = payload.length;
+      header[4] = length & 0xFF;
+      header[5] = (length >> 8) & 0xFF;
+      header[6] = (length >> 16) & 0xFF;
+      header[7] = (length >> 24) & 0xFF;
+
+      const packet = new Uint8Array(header.length + payload.length);
+      packet.set(header, 0);
+      packet.set(payload, header.length);
+      return packet;
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) {
+        setStatus("浏览器不支持 Web Serial", "err");
+        log("Web Serial API unavailable in this browser.");
+        return;
+      }
+
+      if (port) {
+        setStatus("串口已连接", "ok");
+        log("Serial port is already open.");
+        return;
+      }
+
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({
+          baudRate: BAUD_RATE,
+          dataBits: 8,
+          stopBits: 1,
+          parity: "none",
+          flowControl: "none"
+        });
+        serialStateEl.textContent = `已连接 @ ${BAUD_RATE}`;
+        setIndicator(serialStateEl, true);
+        setStatus("串口已连接", "ok");
+        log(`Serial port opened at ${BAUD_RATE} baud.`);
+        serialOutputEl.textContent = "等待 FPGA 回传...";
+        startSerialReadLoop();
+      } catch (error) {
+        setStatus("串口连接失败", "err");
+        log(`Serial connect failed: ${error.message}`);
+      }
+    }
+
+    async function uploadCurrentFrame(reason = "manual") {
+      if (!port) {
+        setStatus("请先连接串口", "warn");
+        return;
+      }
+      if (uploadInFlight) {
+        log("Skipped upload because previous frame is still in flight.");
+        return;
+      }
+      if (!previewFrozen && cameraVideo.readyState >= 2) {
+        drawFrameToPreview(cameraVideo);
+      }
+
+      const packet = buildPayload();
+      const writer = port.writable.getWriter();
+      uploadInFlight = true;
+
+      try {
+        setStatus("正在发送图像", "warn");
+        log(`Starting ${reason} upload, total bytes: ${packet.length}.`);
+        let sent = 0;
+        while (sent < packet.length) {
+          const chunk = packet.slice(sent, sent + CHUNK_SIZE);
+          await writer.write(chunk);
+          sent += chunk.length;
+        }
+        setStatus("图像发送完成", "ok");
+        log(`Upload finished (${reason}).`);
+      } catch (error) {
+        setStatus("图像发送失败", "err");
+        log(`Upload failed: ${error.message}`);
+      } finally {
+        writer.releaseLock();
+        uploadInFlight = false;
+      }
+    }
+
+    function startLowFpsStreaming() {
+      if (!port) {
+        setStatus("请先连接串口", "warn");
+        return;
+      }
+      const intervalMs = Math.max(1000, Number.parseInt(frameIntervalMsEl.value, 10) || 8000);
+      frameIntervalMsEl.value = String(intervalMs);
+      streamToFpgaActive = true;
+      previewFrozen = false;
+      previewModeEl.textContent = "实时预览 + 低帧率发送";
+      startStreamBtn.textContent = "停止低帧率传输";
+      setStatus("低帧率传输已启动", "ok");
+      log(`Low-FPS upload loop started at ${intervalMs} ms per frame.`);
+      if (uploadTimerId) {
+        clearInterval(uploadTimerId);
+      }
+      uploadTimerId = setInterval(() => {
+        if (!streamToFpgaActive || previewFrozen) return;
+        uploadCurrentFrame("live-stream");
+      }, intervalMs);
+      uploadCurrentFrame("live-stream-initial");
+    }
+
+    function toggleLowFpsStreaming() {
+      if (streamToFpgaActive) {
+        stopUploadLoop();
+        previewModeEl.textContent = previewFrozen ? "截图静态图" : "实时预览";
+        setStatus("低帧率传输已停止", "warn");
+        log("Low-FPS upload loop stopped.");
+      } else {
+        startLowFpsStreaming();
+      }
+    }
+
+    async function snapshotFreeze() {
+      if (cameraVideo.readyState < 2) {
+        setStatus("请先启动摄像头", "warn");
+        return;
+      }
+      drawFrameToPreview(cameraVideo);
+      previewFrozen = true;
+      stopUploadLoop();
+      previewModeEl.textContent = "截图静态图";
+      setStatus("截图已冻结", "ok");
+      log("Snapshot captured; preview is now frozen.");
+      if (port) {
+        await uploadCurrentFrame("snapshot");
+      }
+    }
+
+    startCameraBtn.addEventListener("click", async () => {
+      try {
+        await startCamera(cameraSelect.value);
+      } catch (error) {
+        setStatus("摄像头启动失败", "err");
+        log(`Camera start failed: ${error.message}`);
+      }
+    });
+
+    cameraSelect.addEventListener("change", async () => {
+      if (!cameraSelect.value) return;
+      try {
+        await startCamera(cameraSelect.value);
+      } catch (error) {
+        setStatus("切换摄像头失败", "err");
+        log(`Camera switch failed: ${error.message}`);
+      }
+    });
+
+    connectBtn.addEventListener("click", connectSerial);
+    startStreamBtn.addEventListener("click", toggleLowFpsStreaming);
+    snapshotBtn.addEventListener("click", async () => {
+      try {
+        await snapshotFreeze();
+      } catch (error) {
+        setStatus("截图失败", "err");
+        log(`Snapshot failed: ${error.message}`);
+      }
+    });
+    uploadFrameBtn.addEventListener("click", async () => {
+      try {
+        await uploadCurrentFrame("manual");
+      } catch (error) {
+        setStatus("发送失败", "err");
+        log(`Manual upload failed: ${error.message}`);
+      }
+    });
+
+    if ("mediaDevices" in navigator && navigator.mediaDevices?.enumerateDevices) {
+      navigator.mediaDevices.enumerateDevices()
+        .then(() => listCameras())
+        .catch(() => {});
+    }
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", () => {
+        serialReadLoopActive = false;
+        if (serialReader) {
+          serialReader.cancel().catch(() => {});
+        }
+        port = null;
+        serialStateEl.textContent = "未连接";
+        setIndicator(serialStateEl, false);
+        stopUploadLoop();
+        setStatus("串口已断开", "warn");
+        log("Serial port disconnected.");
+      });
+    }
+
+    payloadSizeEl.textContent = `${TARGET_W * TARGET_H * 2} bytes / frame`;
+    setIndicator(cameraStateEl, false);
+    setIndicator(serialStateEl, false);
+    setStatus("等待摄像头启动", "idle");
+    animationFrameId = requestAnimationFrame(renderPreviewLoop);
+    pollServerOcr();
+    ocrPollTimerId = setInterval(pollServerOcr, 1000);
+  </script>
+</body>
+</html>

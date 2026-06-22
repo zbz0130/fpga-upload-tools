@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile FPGA Uploader</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+    :root {
+      --bg: #f8fafc;
+      --surface: rgba(255, 255, 255, 0.94);
+      --surface-soft: #f8fbff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --blue: #2563ff;
+      --blue-soft: rgba(37, 99, 255, 0.12);
+      --success: #16a34a;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 255, 0.08), transparent 20rem),
+        linear-gradient(180deg, #fbfdff 0%, #f8fafc 100%);
+    }
+
+    .page {
+      width: min(720px, calc(100vw - 24px));
+      margin: 16px auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.05;
+      letter-spacing: -0.05em;
+    }
+
+    .lead {
+      margin: 10px 0 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 14px;
+    }
+
+    .section {
+      margin-top: 18px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface-soft);
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #475569;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .field:first-of-type {
+      margin-top: 0;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input,
+    button {
+      font: inherit;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="file"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    input:focus {
+      outline: none;
+      border-color: rgba(37, 99, 255, 0.4);
+      box-shadow: 0 0 0 4px var(--blue-soft);
+    }
+
+    .button-row {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(37, 99, 255, 0.22);
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-weight: 700;
+      background: linear-gradient(180deg, #3b82f6 0%, var(--blue) 100%);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .preview {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #0f172a;
+      min-height: 180px;
+      display: grid;
+      place-items: center;
+    }
+
+    .preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .preview.empty {
+      color: #cbd5e1;
+      padding: 32px 20px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .status {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .status.ok {
+      border-color: rgba(22, 163, 74, 0.22);
+      color: var(--success);
+    }
+
+    .status.err {
+      border-color: rgba(239, 68, 68, 0.22);
+      color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>手机上传到 FPGA</h1>
+    <p class="lead">在同一局域网下，用手机拍照或选相册图片，上传到这台电脑后，会自动缩放成 800x600 RGB565，并直接通过电脑连接的串口发给 FPGA。OCR 回传结果会显示在电脑端主控制台页面，不在手机页显示。</p>
+
+    <section class="section">
+      <h2>Upload Settings</h2>
+      <div class="field">
+        <label for="serialPort">串口号</label>
+        <input id="serialPort" type="text" placeholder="例如 COM5；如果服务端已配置可留空" />
+      </div>
+      <div class="field">
+        <label for="baud">波特率</label>
+        <input id="baud" type="number" value="1000000" />
+      </div>
+      <div class="field">
+        <label for="captureInput">拍照或选择相册</label>
+        <input id="captureInput" type="file" accept="image/*" capture="environment" />
+      </div>
+      <div class="field">
+        <label for="galleryInput">或从相册重新选择</label>
+        <input id="galleryInput" type="file" accept="image/*" />
+      </div>
+      <div class="button-row">
+        <button id="uploadBtn" type="button" disabled>上传到 FPGA</button>
+      </div>
+      <div id="preview" class="preview empty">等待手机拍照或选择图片。</div>
+    </section>
+
+    <div id="status" class="status">等待图片。</div>
+  </main>
+
+  <script>
+    const captureInput = document.getElementById("captureInput");
+    const galleryInput = document.getElementById("galleryInput");
+    const serialPortEl = document.getElementById("serialPort");
+    const baudEl = document.getElementById("baud");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const previewEl = document.getElementById("preview");
+    const statusEl = document.getElementById("status");
+
+    let selectedFile = null;
+
+    function setStatus(message, tone = "") {
+      statusEl.className = `status${tone ? ` ${tone}` : ""}`;
+      statusEl.textContent = message;
+    }
+
+    function useFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      uploadBtn.disabled = false;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        previewEl.className = "preview";
+        previewEl.innerHTML = `<img alt="preview" src="${reader.result}" />`;
+      };
+      reader.readAsDataURL(file);
+      setStatus(`已选择图片：${file.name}\n大小：${file.size} bytes`);
+    }
+
+    captureInput.addEventListener("change", (event) => useFile(event.target.files[0]));
+    galleryInput.addEventListener("change", (event) => useFile(event.target.files[0]));
+
+    uploadBtn.addEventListener("click", async () => {
+      if (!selectedFile) {
+        setStatus("请先拍照或选择图片。", "err");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("image", selectedFile);
+      if (serialPortEl.value.trim()) {
+        formData.append("serial_port", serialPortEl.value.trim());
+      }
+      formData.append("baud", baudEl.value.trim() || "1000000");
+
+      uploadBtn.disabled = true;
+      setStatus("正在上传并发送到 FPGA，请稍候...");
+
+      try {
+        const response = await fetch("/api/mobile-upload", {
+          method: "POST",
+          body: formData,
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+          throw new Error(result.error || `HTTP ${response.status}`);
+        }
+
+        setStatus(
+          `上传成功\n文件：${result.file}\n串口：${result.serial_port}\n波特率：${result.baud}\n发送字节：${result.payload_bytes}\n耗时：${result.elapsed_seconds}s\nOCR 结果请到电脑端主页面查看`,
+          "ok"
+        );
+      } catch (error) {
+        setStatus(`上传失败：${error.message}`, "err");
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
